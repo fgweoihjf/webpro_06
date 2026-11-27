@@ -43,6 +43,7 @@ app.get("/keiyo_add", (req, res) => {
 // 新規登録    GET  /keiyo2/create          → POST /keiyo2
 // 詳細表示    GET  /keiyo2/:number
 // 編集・更新  GET  /keiyo2/edit/:number    → POST /keiyo2/update/:number
+// 削除        GET  /keiyo2/delete/:number（詳細表示のページから確認後に実行）
 // :number は station2 の配列の添字（0から始まる）
 let station2 = [
   { id:1, code:"JE01", name:"東京駅", change:"総武本線，中央線，etc", passengers:403831, distance:0 },
@@ -119,6 +120,17 @@ app.post("/keiyo2/update/:number", (req, res) => {
   station2[number].distance = Number( req.body.distance );
   console.log( station2 );
   res.redirect('/keiyo2/' + number );
+});
+
+// Delete（削除の処理）
+app.get("/keiyo2/delete/:number", (req, res) => {
+  // 削除の確認は，詳細表示のページの確認ダイアログで行う
+  // 本来ならここにDBとのやり取りが入る
+  const number = stationIndex( req.params.number );
+  if( number === null ) return res.status(404).send('指定された駅は存在しません');
+  station2.splice( number, 1 );
+  console.log( station2 );
+  res.redirect('/keiyo2');
 });
 
 // ===== プログラミング言語（一覧：/lang　追加：/lang_add） =====
