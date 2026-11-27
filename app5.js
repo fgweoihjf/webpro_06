@@ -1,9 +1,11 @@
+"use strict";
 // ===== 基本設定 =====
 const express = require("express");
 const app = express();
 
 app.set('view engine', 'ejs');
 app.use("/public", express.static(__dirname + "/public"));
+app.use(express.urlencoded({ extended: true }));
 
 // ===== 京葉線の駅（一覧：/keiyo, /keiyo_table　追加：/keiyo_add） =====
 let station = [
@@ -36,7 +38,12 @@ app.get("/keiyo_add", (req, res) => {
   // res.render('db1', { data: station });
 });
 
-// ===== 京葉線の駅・詳細版（一覧：/keiyo2　詳細：/keiyo2/:number　追加：/keiyo2_add） =====
+// ===== 京葉線データベースアプリ（keiyo2） =====
+// 一覧        GET  /keiyo2
+// 新規登録    GET  /keiyo2/create          → POST /keiyo2
+// 詳細表示    GET  /keiyo2/:number
+// 編集・更新  GET  /keiyo2/edit/:number    → POST /keiyo2/update/:number
+// :number は station2 の配列の添字（0から始まる）
 let station2 = [
   { id:1, code:"JE01", name:"東京駅", change:"総武本線，中央線，etc", passengers:403831, distance:0 },
   { id:2, code:"JE02", name:"八丁堀駅", change:"日比谷線", passengers:31071, distance:1.2 },
@@ -47,28 +54,71 @@ let station2 = [
   { id:7, code:"JE18", name:"蘇我駅", change:"内房線，外房線", passengers:31328, distance:43.0 },
 ];
 
+// URLの番号が station2 に存在する添字なら数値で返し，存在しなければ null を返す
+function stationIndex( number ) {
+  const index = Number( number );
+  if( Number.isInteger( index ) && index >= 0 && index < station2.length ) return index;
+  return null;
+}
+
+// 一覧
 app.get("/keiyo2", (req, res) => {
   // 本来ならここにDBとのやり取りが入る
   res.render('keiyo2', {data: station2} );
 });
 
-app.get("/keiyo2/:number", (req, res) => {
-  // 本来ならここにDBとのやり取りが入る
-  const number = req.params.number;
-  const detail = station2[ number ];
-  res.render('keiyo2_detail', {data: detail} );
+// Create（新規登録のフォーム）
+// /keiyo2/:number より前に書くこと（後に書くと create が番号として扱われる）
+app.get("/keiyo2/create", (req, res) => {
+  res.redirect('/public/keiyo2_new.html');
 });
 
-app.get("/keiyo2_add", (req, res) => {
-  let id = req.query.id;
-  let code = req.query.code;
-  let name = req.query.name;
-  let change = req.query.change;
-  let passengers = req.query.passengers;
-  let distance = req.query.distance;
-  let newdata = { id: id, code: code, name: name, change: change, passengers: passengers, distance: distance };
-  station2.push( newdata );
+// Read（詳細表示）
+app.get("/keiyo2/:number", (req, res) => {
+  // 本来ならここにDBとのやり取りが入る
+  const number = stationIndex( req.params.number );
+  if( number === null ) return res.status(404).send('指定された駅は存在しません');
+  const detail = station2[ number ];
+  res.render('keiyo2_detail', {id: number, data: detail} );
+});
+
+// Create（新規登録の処理）
+app.post("/keiyo2", (req, res) => {
+  // 本来ならここにDBとのやり取りが入る
+  // 削除後に重複しないよう，既存のIDの最大値+1を新しいIDにする
+  const id = station2.reduce( (max, row) => Math.max( max, row.id ), 0 ) + 1;
+  const code = req.body.code;
+  const name = req.body.name;
+  const change = req.body.change;
+  const passengers = Number( req.body.passengers );
+  const distance = Number( req.body.distance );
+  station2.push( { id: id, code: code, name: name, change: change, passengers: passengers, distance: distance } );
+  console.log( station2 );
+  // 再読み込みで二重登録されないよう，一覧へリダイレクトする
   res.redirect('/keiyo2');
+});
+
+// Edit（編集のフォーム）
+app.get("/keiyo2/edit/:number", (req, res) => {
+  // 本来ならここにDBとのやり取りが入る
+  const number = stationIndex( req.params.number );
+  if( number === null ) return res.status(404).send('指定された駅は存在しません');
+  const detail = station2[ number ];
+  res.render('keiyo2_edit', {id: number, data: detail} );
+});
+
+// Update（更新の処理）
+app.post("/keiyo2/update/:number", (req, res) => {
+  // 本来ならここにDBとのやり取りが入る
+  const number = stationIndex( req.params.number );
+  if( number === null ) return res.status(404).send('指定された駅は存在しません');
+  station2[number].code = req.body.code;
+  station2[number].name = req.body.name;
+  station2[number].change = req.body.change;
+  station2[number].passengers = Number( req.body.passengers );
+  station2[number].distance = Number( req.body.distance );
+  console.log( station2 );
+  res.redirect('/keiyo2/' + number );
 });
 
 // ===== プログラミング言語（一覧：/lang　追加：/lang_add） =====
